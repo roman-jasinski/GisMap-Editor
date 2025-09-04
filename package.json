@@ -1,0 +1,50 @@
+{
+  "name": "gismap-gis-editor",
+  "version": "1.0.0",
+  "description": "A production-ready web GIS editor built with Django/GeoDjango backend and React/OpenLayers frontend",
+  "private": true,
+  "scripts": {
+    "setup": "./setup.sh",
+    "setup:win": "setup.bat",
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:backend": "cd backend && python run.py",
+    "dev:frontend": "cd frontend && npm run dev",
+    "build": "npm run build:frontend",
+    "build:frontend": "cd frontend && npm run build",
+    "install:all": "npm run install:backend && npm run install:frontend",
+    "install:backend": "cd backend && python -m venv venv && venv/bin/pip install -r requirements.txt",
+    "install:frontend": "cd frontend && npm install",
+    "lint": "npm run lint:frontend",
+    "lint:frontend": "cd frontend && npm run lint",
+    "type-check": "cd frontend && npm run type-check",
+    "clean": "npm run clean:backend && npm run clean:frontend",
+    "clean:backend": "cd backend && rmdir /s /q venv 2>nul || rm -rf venv",
+    "clean:frontend": "cd frontend && rmdir /s /q node_modules 2>nul || rm -rf node_modules"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "keywords": [
+    "gis",
+    "geospatial",
+    "django",
+    "react",
+    "openlayers",
+    "typescript",
+    "vite"
+  ],
+  "author": "Gismap Team",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0",
+    "python": ">=3.8.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gismap/gis-editor.git"
+  },
+  "bugs": {
+    "url": "https://github.com/gismap/gis-editor/issues"
+  },
+  "homepage": "https://github.com/gismap/gis-editor#readme"
+}

@@ -1,0 +1,193 @@
+# Gismap GIS Editor - Git Attributes
+
+# ===========================================
+# Text Files
+# ===========================================
+
+# Ensure all text files use LF line endings
+* text=auto eol=lf
+
+# Explicitly set line endings for specific file types
+*.py text eol=lf
+*.js text eol=lf
+*.jsx text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.xml text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.scss text eol=lf
+*.sass text eol=lf
+*.less text eol=lf
+*.sql text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# ===========================================
+# Binary Files
+# ===========================================
+
+# Images
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.svg binary
+*.bmp binary
+*.tiff binary
+*.webp binary
+
+# Archives
+*.zip binary
+*.tar binary
+*.gz binary
+*.rar binary
+*.7z binary
+
+# Executables
+*.exe binary
+*.dll binary
+*.so binary
+*.dylib binary
+
+# Fonts
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.eot binary
+
+# ===========================================
+# Language Specific
+# ===========================================
+
+# Python
+*.py linguist-language=Python
+*.pyw linguist-language=Python
+*.pyi linguist-language=Python
+
+# JavaScript/TypeScript
+*.js linguist-language=JavaScript
+*.jsx linguist-language=JavaScript
+*.ts linguist-language=TypeScript
+*.tsx linguist-language=TypeScript
+
+# HTML/CSS
+*.html linguist-language=HTML
+*.css linguist-language=CSS
+*.scss linguist-language=SCSS
+*.sass linguist-language=Sass
+*.less linguist-language=Less
+
+# JSON
+*.json linguist-language=JSON
+
+# YAML
+*.yml linguist-language=YAML
+*.yaml linguist-language=YAML
+
+# Markdown
+*.md linguist-language=Markdown
+
+# Shell scripts
+*.sh linguist-language=Shell
+*.bash linguist-language=Shell
+*.zsh linguist-language=Shell
+*.fish linguist-language=Shell
+
+# Batch files
+*.bat linguist-language=Batchfile
+*.cmd linguist-language=Batchfile
+
+# PowerShell
+*.ps1 linguist-language=PowerShell
+
+# ===========================================
+# Git LFS (Large File Storage)
+# ===========================================
+
+# Large binary files that should be stored in Git LFS
+*.psd filter=lfs diff=lfs merge=lfs -text
+*.ai filter=lfs diff=lfs merge=lfs -text
+*.sketch filter=lfs diff=lfs merge=lfs -text
+*.fig filter=lfs diff=lfs merge=lfs -text
+
+# Large data files
+*.csv filter=lfs diff=lfs merge=lfs -text
+*.xlsx filter=lfs diff=lfs merge=lfs -text
+*.xls filter=lfs diff=lfs merge=lfs -text
+
+# GIS data files
+*.shp filter=lfs diff=lfs merge=lfs -text
+*.shx filter=lfs diff=lfs merge=lfs -text
+*.dbf filter=lfs diff=lfs merge=lfs -text
+*.prj filter=lfs diff=lfs merge=lfs -text
+*.geojson filter=lfs diff=lfs merge=lfs -text
+*.kml filter=lfs diff=lfs merge=lfs -text
+*.kmz filter=lfs diff=lfs merge=lfs -text
+*.gpx filter=lfs diff=lfs merge=lfs -text
+
+# ===========================================
+# Diff and Merge
+# ===========================================
+
+# Files that should not be diffed
+*.min.js -diff
+*.min.css -diff
+*.bundle.js -diff
+*.bundle.css -diff
+
+# Files that should be treated as binary for diff
+*.png -diff
+*.jpg -diff
+*.jpeg -diff
+*.gif -diff
+*.ico -diff
+*.svg -diff
+*.pdf -diff
+
+# ===========================================
+# Export Ignore
+# ===========================================
+
+# Files to ignore when creating archives
+.gitattributes export-ignore
+.gitignore export-ignore
+README.md export-ignore
+LICENSE export-ignore
+CHANGELOG.md export-ignore
+CONTRIBUTING.md export-ignore
+
+# Development files
+*.log export-ignore
+*.tmp export-ignore
+*.temp export-ignore
+*.bak export-ignore
+*.backup export-ignore
+
+# IDE files
+.vscode/ export-ignore
+.idea/ export-ignore
+*.sublime-* export-ignore
+
+# OS files
+.DS_Store export-ignore
+Thumbs.db export-ignore
+desktop.ini export-ignore
+
+# ===========================================
+# Linguist Overrides
+# ===========================================
+
+# Override language detection for specific files
+package.json linguist-language=JSON
+tsconfig.json linguist-language=JSON
+.eslintrc.cjs linguist-language=JavaScript
+vite.config.ts linguist-language=TypeScript
