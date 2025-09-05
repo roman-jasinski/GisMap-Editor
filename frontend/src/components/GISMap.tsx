@@ -1,70 +1,72 @@
-import React, { useEffect, useRef, useCallback } from "react";
-import { useSelector, useDispatch } from "react-redux";
+import React, { useEffect, useRef, useState, useCallback } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "../store";
 import {
-  selectCurrentFeatures,
+  setSelectedPolygon,
+  setIsDrawing,
+  setIsEditing,
+} from "../store/slices/uiSlice";
+import {
   addPolygon,
-  deletePolygon,
   updatePolygon,
+  deletePolygon,
+  updatePolygonCategory,
 } from "../store/slices/mapSlice";
-import { setSelectedPolygonId } from "../store/slices/uiSlice";
-import { Feature } from "../types";
+import { pushState } from "../store/slices/historySlice";
+import { Polygon, Category } from "../types";
 import Map from "ol/Map";
 import View from "ol/View";
-import TileLayer from "ol/layer/Tile";
-import VectorLayer from "ol/layer/Vector";
-import VectorSource from "ol/source/Vector";
-import OSM from "ol/source/OSM";
-import GeoJSON from "ol/format/GeoJSON";
+import { Tile as TileLayer, Vector as VectorLayer } from "ol/layer";
+import { OSM, Vector as VectorSource } from "ol/source";
+import { Style, Fill, Stroke } from "ol/style";
+import { GeoJSON } from "ol/format";
 import { Draw, Modify, Select } from "ol/interaction";
-import { Fill, Stroke, Style } from "ol/style";
-import { Projection } from "ol/proj";
-import { register } from "ol/proj/proj4";
-import proj4 from "proj4";
-
-// Register Danish coordinate system (EPSG:25832)
-proj4.defs(
-  "EPSG:25832",
-  "+proj=utm +zone=32 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs"
-);
-register(proj4);
+import { Geometry } from "ol/geom";
+import { Feature } from "ol";
+import { Coordinate } from "ol/coordinate";
+import { v4 as uuidv4 } from "uuid";
 
 interface GISMapProps {
   mapId?: number;
+  className?: string;
 }
 
-const GISMap: React.FC<GISMapProps> = ({ mapId }) => {
-  const mapRef = useRef<HTMLDivElement>(null);
-  const mapInstanceRef = useRef<Map | null>(null);
-  const vectorSourceRef = useRef<VectorSource | null>(null);
-  const vectorLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
-  const drawInteractionRef = useRef<Draw | null>(null);
-  const modifyInteractionRef = useRef<Modify | null>(null);
-  const selectInteractionRef = useRef<Select | null>(null);
-
+const GISMap: React.FC<GISMapProps> = ({ mapId, className = "" }) => {
   const dispatch = useDispatch();
-  const features = useSelector(selectCurrentFeatures);
-  const selectedCategory = useSelector(
-    (state: RootState) => state.ui.selectedCategory
+  const mapRef = useRef<HTMLDivElement>(null);
+  const olMapRef = useRef<Map | null>(null);
+  const vectorSourceRef = useRef<VectorSource | null>(null);
+  const drawRef = useRef<Draw | null>(null);
+  const modifyRef = useRef<Modify | null>(null);
+  const selectRef = useRef<Select | null>(null);
+
+  const { polygons, categories, isLoading } = useSelector(
+    (state: RootState) => state.map
   );
+  const { selectedPolygon, selectedCategory, isDrawing, isEditing } =
+    useSelector((state: RootState) => state.ui);
 
-  // Initialize map
+  const [isMapReady, setIsMapReady] = useState(false);
+
+  // Initialize OpenLayers map
   useEffect(() => {
-    if (!mapRef.current) return;
+    if (!mapRef.current || olMapRef.current) return;
 
-    const vectorSource = new VectorSource({
-      format: new GeoJSON(),
-    });
+    // Create vector source for polygons
+    const vectorSource = new VectorSource();
+    vectorSourceRef.current = vectorSource;
 
+    // Create vector layer
     const vectorLayer = new VectorLayer({
       source: vectorSource,
       style: (feature) => {
-        const properties = feature.getProperties();
-        const color = properties.category_color || "#FF0000";
+        const category = feature.get("category");
+        const categoryData = categories.find((c) => c.name === category);
+        const color = categoryData?.color || "#FF0000";
 
         return new Style({
           fill: new Fill({
-            color: color + "40", // Add transparency
+            color: `${color}40`, // 40% opacity
           }),
           stroke: new Stroke({
             color: color,
@@ -74,6 +76,7 @@ const GISMap: React.FC<GISMapProps> = ({ mapId }) => {
       },
     });
 
+    // Create map
     const map = new Map({
       target: mapRef.current,
       layers: [
@@ -89,19 +92,56 @@ const GISMap: React.FC<GISMapProps> = ({ mapId }) => {
       }),
     });
 
-    mapInstanceRef.current = map;
-    vectorSourceRef.current = vectorSource;
-    vectorLayerRef.current = vectorLayer;
+    olMapRef.current = map;
+    setIsMapReady(true);
 
-    // Add interactions
+    // Cleanup
+    return () => {
+      map.setTarget(undefined);
+    };
+  }, []);
+
+  // Load polygons into map
+  useEffect(() => {
+    if (!isMapReady || !vectorSourceRef.current) return;
+
+    const vectorSource = vectorSourceRef.current;
+    vectorSource.clear();
+
+    const geoJSON = new GeoJSON();
+    const features = polygons.map((polygon) => {
+      const feature = geoJSON.readFeature(polygon.geometry);
+      feature.setId(polygon.id);
+      feature.set("polygonData", polygon);
+      feature.set("category", polygon.category_name);
+      return feature;
+    });
+
+    vectorSource.addFeatures(features);
+  }, [polygons, categories, isMapReady]);
+
+  // Setup interactions
+  useEffect(() => {
+    if (!isMapReady || !olMapRef.current) return;
+
+    const map = olMapRef.current;
+    const vectorSource = vectorSourceRef.current!;
+
+    // Remove existing interactions
+    if (drawRef.current) map.removeInteraction(drawRef.current);
+    if (modifyRef.current) map.removeInteraction(modifyRef.current);
+    if (selectRef.current) map.removeInteraction(selectRef.current);
+
+    // Select interaction
     const select = new Select({
       style: (feature) => {
-        const properties = feature.getProperties();
-        const color = properties.category_color || "#FF0000";
+        const category = feature.get("category");
+        const categoryData = categories.find((c) => c.name === category);
+        const color = categoryData?.color || "#FF0000";
 
         return new Style({
           fill: new Fill({
-            color: color + "60",
+            color: `${color}60`, // 60% opacity for selected
           }),
           stroke: new Stroke({
             color: color,
@@ -111,158 +151,222 @@ const GISMap: React.FC<GISMapProps> = ({ mapId }) => {
       },
     });
 
-    const modify = new Modify({
-      features: select.getFeatures(),
+    select.on("select", (event) => {
+      const selectedFeatures = event.selected;
+      if (selectedFeatures.length > 0) {
+        const feature = selectedFeatures[0];
+        const polygonData = feature.get("polygonData") as Polygon;
+        dispatch(setSelectedPolygon(polygonData));
+      } else {
+        dispatch(setSelectedPolygon(null));
+      }
     });
 
+    selectRef.current = select;
     map.addInteraction(select);
-    map.addInteraction(modify);
 
-    selectInteractionRef.current = select;
-    modifyInteractionRef.current = modify;
-
-    // Event listeners
-    select.on("select", (event) => {
-      const selectedFeature = event.selected[0];
-      if (selectedFeature) {
-        dispatch(setSelectedPolygonId(selectedFeature.get("id")));
-      } else {
-        dispatch(setSelectedPolygonId(null));
-      }
+    // Modify interaction
+    const modify = new Modify({
+      source: vectorSource,
     });
 
     modify.on("modifyend", (event) => {
-      event.features.forEach((feature) => {
-        const geometry = feature.getGeometry();
-        if (geometry) {
-          const coordinates = geometry.getCoordinates();
-          const updatedFeature: Feature = {
-            type: "Feature",
-            geometry: {
-              type: "Polygon",
-              coordinates: coordinates,
-            },
-            properties: {
-              id: feature.get("id"),
-              name: feature.get("name"),
-              category: feature.get("category"),
-              category_color: feature.get("category_color"),
-              properties: feature.get("properties") || {},
-            },
-          };
+      const features = event.features.getArray();
+      features.forEach((feature) => {
+        const polygonData = feature.get("polygonData") as Polygon;
+        const geometry = feature.getGeometry() as Geometry;
+        const geoJSON = new GeoJSON();
+        const geometryData = geoJSON.writeGeometry(geometry);
 
-          dispatch(
-            updatePolygon({
-              id: feature.get("id"),
-              feature: updatedFeature,
-            })
-          );
-        }
+        dispatch(
+          updatePolygon({
+            id: polygonData.id,
+            updates: { geometry: geometryData },
+          })
+        );
       });
+
+      // Push state to history
+      dispatch(
+        pushState({
+          currentMap: null,
+          polygons,
+          categories,
+          isLoading: false,
+          error: null,
+        })
+      );
     });
 
-    return () => {
-      map.setTarget(undefined);
-    };
-  }, [dispatch]);
+    modifyRef.current = modify;
+    map.addInteraction(modify);
 
-  // Update vector source when features change
-  useEffect(() => {
-    if (!vectorSourceRef.current) return;
-
-    vectorSourceRef.current.clear();
-
-    features.forEach((feature) => {
-      const olFeature = new GeoJSON().readFeature(feature);
-      olFeature.setProperties({
-        id: feature.properties.id,
-        name: feature.properties.name,
-        category: feature.properties.category,
-        category_color: feature.properties.category_color,
-        properties: feature.properties.properties,
+    // Draw interaction (when drawing mode is active)
+    if (isDrawing) {
+      const draw = new Draw({
+        source: vectorSource,
+        type: "Polygon",
       });
-      vectorSourceRef.current!.addFeature(olFeature);
-    });
-  }, [features]);
 
-  // Handle category selection for drawing
-  useEffect(() => {
-    if (!mapInstanceRef.current || !selectedCategory) return;
+      draw.on("drawend", (event) => {
+        const feature = event.feature;
+        const geometry = feature.getGeometry() as Geometry;
+        const geoJSON = new GeoJSON();
+        const geometryData = geoJSON.writeGeometry(geometry);
 
-    // Remove existing draw interaction
-    if (drawInteractionRef.current) {
-      mapInstanceRef.current.removeInteraction(drawInteractionRef.current);
-    }
-
-    // Add new draw interaction
-    const draw = new Draw({
-      source: vectorSourceRef.current!,
-      type: "Polygon",
-    });
-
-    draw.on("drawend", (event) => {
-      const feature = event.feature;
-      const geometry = feature.getGeometry();
-
-      if (geometry) {
-        const coordinates = geometry.getCoordinates();
-        const newFeature: Feature = {
-          type: "Feature",
-          geometry: {
-            type: "Polygon",
-            coordinates: coordinates,
-          },
-          properties: {
-            id: `polygon_${Date.now()}`,
-            name: `New ${selectedCategory}`,
-            category: selectedCategory,
-            category_color: "#FF0000", // Will be updated from category data
-            properties: {},
-          },
+        const newPolygon: Polygon = {
+          id: Date.now(), // Temporary ID
+          name: `Polygon ${polygons.length + 1}`,
+          category: selectedCategory?.id || 1,
+          category_name: selectedCategory?.name || "other",
+          category_color: selectedCategory?.color || "#FF0000",
+          geometry: geometryData,
+          properties: {},
+          area: 0, // Will be calculated
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
         };
 
-        dispatch(addPolygon(newFeature));
-      }
-    });
+        feature.set("polygonData", newPolygon);
+        feature.set("category", newPolygon.category_name);
 
-    mapInstanceRef.current.addInteraction(draw);
-    drawInteractionRef.current = draw;
-  }, [selectedCategory, dispatch]);
+        dispatch(addPolygon(newPolygon));
+        dispatch(setIsDrawing(false));
 
-  // Delete selected polygon
-  const deleteSelectedPolygon = useCallback(() => {
-    const selectedFeatures = selectInteractionRef.current?.getFeatures();
-    if (selectedFeatures && selectedFeatures.getLength() > 0) {
-      const feature = selectedFeatures.item(0);
-      const id = feature.get("id");
-      if (id) {
-        dispatch(deletePolygon(id));
-        selectInteractionRef.current?.getFeatures().clear();
-      }
+        // Push state to history
+        dispatch(
+          pushState({
+            currentMap: null,
+            polygons: [...polygons, newPolygon],
+            categories,
+            isLoading: false,
+            error: null,
+          })
+        );
+      });
+
+      drawRef.current = draw;
+      map.addInteraction(draw);
     }
-  }, [dispatch]);
+
+    return () => {
+      if (drawRef.current) map.removeInteraction(drawRef.current);
+    };
+  }, [isMapReady, isDrawing, selectedCategory, polygons, categories, dispatch]);
+
+  // Handle polygon deletion
+  const handleDeletePolygon = useCallback(
+    (polygonId: number) => {
+      dispatch(deletePolygon(polygonId));
+      dispatch(setSelectedPolygon(null));
+
+      // Push state to history
+      dispatch(
+        pushState({
+          currentMap: null,
+          polygons: polygons.filter((p) => p.id !== polygonId),
+          categories,
+          isLoading: false,
+          error: null,
+        })
+      );
+    },
+    [dispatch, polygons, categories]
+  );
+
+  // Handle category change
+  const handleCategoryChange = useCallback(
+    (polygonId: number, category: Category) => {
+      dispatch(
+        updatePolygonCategory({
+          id: polygonId,
+          categoryId: category.id,
+          categoryName: category.name,
+          categoryColor: category.color,
+        })
+      );
+
+      // Push state to history
+      dispatch(
+        pushState({
+          currentMap: null,
+          polygons: polygons.map((p) =>
+            p.id === polygonId
+              ? {
+                  ...p,
+                  category: category.id,
+                  category_name: category.name,
+                  category_color: category.color,
+                }
+              : p
+          ),
+          categories,
+          isLoading: false,
+          error: null,
+        })
+      );
+    },
+    [dispatch, polygons, categories]
+  );
 
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Delete" || event.key === "Backspace") {
-        deleteSelectedPolygon();
+      if (event.key === "Delete" && selectedPolygon) {
+        handleDeletePolygon(selectedPolygon.id);
+      }
+      if (event.key === "Escape") {
+        dispatch(setIsDrawing(false));
+        dispatch(setIsEditing(false));
+        dispatch(setSelectedPolygon(null));
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [deleteSelectedPolygon]);
+  }, [selectedPolygon, handleDeletePolygon, dispatch]);
+
+  if (isLoading) {
+    return (
+      <div className={`gis-map-loading ${className}`}>
+        <div className="loading-spinner">Loading map...</div>
+      </div>
+    );
+  }
 
   return (
-    <div
-      ref={mapRef}
-      style={{
-        width: "100%",
-        height: "100%",
-        minHeight: "500px",
-      }}
-    />
+    <div className={`gis-map-container ${className}`}>
+      <div ref={mapRef} className="gis-map" />
+
+      {/* Map controls overlay */}
+      <div className="map-controls">
+        <button
+          className={`control-btn ${isDrawing ? "active" : ""}`}
+          onClick={() => dispatch(setIsDrawing(!isDrawing))}
+          title="Draw new polygon"
+        >
+          ✏️ Draw
+        </button>
+
+        <button
+          className={`control-btn ${isEditing ? "active" : ""}`}
+          onClick={() => dispatch(setIsEditing(!isEditing))}
+          title="Edit polygons"
+        >
+          ✏️ Edit
+        </button>
+
+        {selectedPolygon && (
+          <button
+            className="control-btn delete"
+            onClick={() => handleDeletePolygon(selectedPolygon.id)}
+            title="Delete selected polygon"
+          >
+            🗑️ Delete
+          </button>
+        )}
+      </div>
+    </div>
   );
 };
 

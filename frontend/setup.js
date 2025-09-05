@@ -1,100 +1,125 @@
 #!/usr/bin/env node
+
 /**
- * Setup script for Gismap frontend development environment.
- * This script installs dependencies and sets up the development environment.
+ * Frontend Setup Script for Gismap GIS Editor
+ *
+ * This script sets up the frontend development environment
+ * and provides helpful commands for development.
  */
 
-import { execSync } from "child_process";
-import { existsSync } from "fs";
-import { join } from "path";
+const fs = require("fs");
+const path = require("path");
+const { execSync } = require("child_process");
 
-const colors = {
-  green: "\x1b[32m",
-  red: "\x1b[31m",
-  yellow: "\x1b[33m",
-  blue: "\x1b[34m",
-  reset: "\x1b[0m",
-  bold: "\x1b[1m",
-};
+console.log("🚀 Setting up Gismap GIS Editor Frontend...\n");
 
-function log(message, color = "reset") {
-  console.log(`${colors[color]}${message}${colors.reset}`);
+// Check Node.js version
+const nodeVersion = process.version;
+const requiredVersion = "18.0.0";
+const currentVersion = nodeVersion.slice(1); // Remove 'v' prefix
+
+if (compareVersions(currentVersion, requiredVersion) < 0) {
+  console.error(`❌ Node.js version ${requiredVersion} or higher is required.`);
+  console.error(`   Current version: ${nodeVersion}`);
+  process.exit(1);
 }
 
-function runCommand(command, description) {
-  log(`🔄 ${description}...`, "blue");
-  try {
-    execSync(command, { stdio: "inherit" });
-    log(`✅ ${description} completed successfully`, "green");
-  } catch (error) {
-    log(`❌ ${description} failed:`, "red");
-    log(error.message, "red");
-    process.exit(1);
-  }
+console.log(`✅ Node.js version: ${nodeVersion}`);
+
+// Check if package.json exists
+const packageJsonPath = path.join(__dirname, "package.json");
+if (!fs.existsSync(packageJsonPath)) {
+  console.error(
+    "❌ package.json not found. Please run this script from the frontend directory."
+  );
+  process.exit(1);
 }
 
-function main() {
-  log("🚀 Setting up Gismap Frontend Development Environment", "bold");
-  log("=".repeat(60), "blue");
+// Install dependencies
+console.log("\n📦 Installing dependencies...");
+try {
+  execSync("npm install", { stdio: "inherit", cwd: __dirname });
+  console.log("✅ Dependencies installed successfully");
+} catch (error) {
+  console.error("❌ Failed to install dependencies:", error.message);
+  process.exit(1);
+}
 
-  // Check if package.json exists
-  if (!existsSync("package.json")) {
-    log(
-      "❌ package.json not found. Please run this script from the frontend directory.",
-      "red"
-    );
-    process.exit(1);
-  }
+// Create .env.local if it doesn't exist
+const envPath = path.join(__dirname, ".env.local");
+if (!fs.existsSync(envPath)) {
+  console.log("\n📝 Creating .env.local file...");
+  const envContent = `# Frontend Environment Variables
+# Copy from .env.example and modify as needed
 
-  // Check Node.js version
-  const nodeVersion = process.version;
-  const majorVersion = parseInt(nodeVersion.slice(1).split(".")[0]);
+# API Configuration
+VITE_API_BASE_URL=http://localhost:8000/api
+VITE_API_TIMEOUT=10000
 
-  if (majorVersion < 18) {
-    log("❌ Node.js 18 or higher is required", "red");
-    log(`Current version: ${nodeVersion}`, "yellow");
-    process.exit(1);
-  }
+# Map Configuration
+VITE_DEFAULT_MAP_CENTER_LON=0
+VITE_DEFAULT_MAP_CENTER_LAT=0
+VITE_DEFAULT_MAP_ZOOM=2
+VITE_DEFAULT_MAP_PROJECTION=EPSG:3857
 
-  log(`✅ Node.js ${nodeVersion} detected`, "green");
+# History Configuration
+VITE_MAX_HISTORY_SIZE=50
 
-  // Install dependencies
-  runCommand("npm install", "Installing dependencies");
+# Development Configuration
+VITE_DEV_SERVER_PORT=3000
+VITE_DEV_SERVER_HOST=localhost
 
-  // Create .env file if it doesn't exist
-  if (!existsSync(".env")) {
-    const envContent = `# Frontend Environment Variables
-VITE_API_URL=http://localhost:8000/api
-VITE_APP_NAME=Gismap GIS Editor
-VITE_APP_VERSION=1.0.0
+# Feature Flags
+VITE_ENABLE_DEVTOOLS=true
+VITE_ENABLE_LOGGING=true
 `;
 
-    try {
-      require("fs").writeFileSync(".env", envContent);
-      log("✅ Created .env file", "green");
-    } catch (error) {
-      log(
-        "⚠️  Could not create .env file. Please create it manually.",
-        "yellow"
-      );
-    }
-  } else {
-    log("✅ .env file already exists", "green");
-  }
-
-  log("\n" + "=".repeat(60), "blue");
-  log("🎉 Frontend setup completed successfully!", "bold");
-  log("\nNext steps:", "blue");
-  log("1. Start the development server:", "yellow");
-  log("   npm run dev", "green");
-  log("2. Open your browser to http://localhost:3000", "yellow");
-  log("3. Make sure the backend is running on http://localhost:8000", "yellow");
-  log("\nAvailable scripts:", "blue");
-  log("  npm run dev     - Start development server", "green");
-  log("  npm run build   - Build for production", "green");
-  log("  npm run preview - Preview production build", "green");
-  log("  npm run lint    - Run ESLint", "green");
-  log("  npm run type-check - Run TypeScript type checking", "green");
+  fs.writeFileSync(envPath, envContent);
+  console.log("✅ .env.local file created");
 }
 
-main();
+// Run type checking
+console.log("\n🔍 Running type checking...");
+try {
+  execSync("npm run type-check", { stdio: "inherit", cwd: __dirname });
+  console.log("✅ Type checking passed");
+} catch (error) {
+  console.warn("⚠️  Type checking failed. Please fix TypeScript errors.");
+}
+
+// Run linting
+console.log("\n🧹 Running linting...");
+try {
+  execSync("npm run lint", { stdio: "inherit", cwd: __dirname });
+  console.log("✅ Linting passed");
+} catch (error) {
+  console.warn("⚠️  Linting failed. Please fix ESLint errors.");
+}
+
+console.log("\n🎉 Frontend setup completed successfully!");
+console.log("\n📋 Available commands:");
+console.log("  npm run dev          - Start development server");
+console.log("  npm run build        - Build for production");
+console.log("  npm run preview      - Preview production build");
+console.log("  npm run lint         - Run ESLint");
+console.log("  npm run type-check   - Run TypeScript checking");
+console.log("\n🌐 Development server will run on http://localhost:3000");
+console.log(
+  "🔗 Make sure the Django backend is running on http://localhost:8000"
+);
+
+// Helper function to compare versions
+function compareVersions(version1, version2) {
+  const v1parts = version1.split(".").map(Number);
+  const v2parts = version2.split(".").map(Number);
+
+  for (let i = 0; i < Math.max(v1parts.length, v2parts.length); i++) {
+    const v1part = v1parts[i] || 0;
+    const v2part = v2parts[i] || 0;
+
+    if (v1part > v2part) return 1;
+    if (v1part < v2part) return -1;
+  }
+
+  return 0;
+}

@@ -1,159 +1,120 @@
 import React, { useMemo } from "react";
-import {
-  Box,
-  Card,
-  CardContent,
-  Typography,
-  List,
-  ListItem,
-  ListItemIcon,
-  ListItemText,
-  Divider,
-  Chip,
-} from "@mui/material";
 import { useSelector } from "react-redux";
 import { RootState } from "../store";
-import { selectCurrentFeatures } from "../store/slices/mapSlice";
+import { LegendItem } from "../types";
 
-interface LegendItem {
-  name: string;
-  color: string;
-  area: number;
-  count: number;
+interface MapLegendProps {
+  className?: string;
 }
 
-const MapLegend: React.FC = () => {
-  const features = useSelector(selectCurrentFeatures);
+const MapLegend: React.FC<MapLegendProps> = ({ className = "" }) => {
+  const { polygons, categories } = useSelector((state: RootState) => state.map);
+  const { showLegend } = useSelector((state: RootState) => state.ui);
 
+  // Calculate legend data from polygons
   const legendData = useMemo(() => {
     const categoryMap = new Map<string, LegendItem>();
 
-    features.forEach((feature) => {
-      const categoryName = feature.properties.category;
-      const color = feature.properties.category_color;
+    // Initialize with all categories
+    categories.forEach((category) => {
+      categoryMap.set(category.name, {
+        name: category.name,
+        color: category.color,
+        area: 0,
+        count: 0,
+      });
+    });
 
-      if (!categoryMap.has(categoryName)) {
+    // Calculate areas and counts from polygons
+    polygons.forEach((polygon) => {
+      const categoryName = polygon.category_name;
+      const existing = categoryMap.get(categoryName);
+
+      if (existing) {
+        existing.area += polygon.area;
+        existing.count += 1;
+      } else {
+        // Handle unknown categories
         categoryMap.set(categoryName, {
           name: categoryName,
-          color,
-          area: 0,
-          count: 0,
+          color: polygon.category_color,
+          area: polygon.area,
+          count: 1,
         });
-      }
-
-      const item = categoryMap.get(categoryName)!;
-      item.count += 1;
-
-      // Calculate area from geometry if available
-      if (feature.geometry && feature.geometry.coordinates) {
-        // Simple area calculation for demonstration
-        // In production, use proper geometric calculations
-        const coords = feature.geometry.coordinates[0];
-        if (coords.length >= 3) {
-          // Shoelace formula for polygon area
-          let area = 0;
-          for (let i = 0; i < coords.length; i++) {
-            const j = (i + 1) % coords.length;
-            area += coords[i][0] * coords[j][1];
-            area -= coords[j][0] * coords[i][1];
-          }
-          item.area += Math.abs(area) / 2;
-        }
       }
     });
 
-    return Array.from(categoryMap.values()).sort((a, b) => b.area - a.area);
-  }, [features]);
+    // Filter out categories with no polygons and sort by area
+    return Array.from(categoryMap.values())
+      .filter((item) => item.count > 0)
+      .sort((a, b) => b.area - a.area);
+  }, [polygons, categories]);
 
-  const totalArea = useMemo(() => {
-    return legendData.reduce((sum, item) => sum + item.area, 0);
-  }, [legendData]);
-
+  // Format area for display
   const formatArea = (area: number): string => {
     if (area < 1000) {
-      return `${area.toFixed(1)} m²`;
+      return `${area.toFixed(0)} m²`;
     } else if (area < 1000000) {
       return `${(area / 1000).toFixed(1)} km²`;
     } else {
-      return `${(area / 1000000).toFixed(1)} km²`;
+      return `${(area / 1000000).toFixed(2)} km²`;
     }
   };
 
-  if (legendData.length === 0) {
-    return (
-      <Card sx={{ minWidth: 250, maxHeight: 400, overflow: "auto" }}>
-        <CardContent>
-          <Typography variant="h6" gutterBottom>
-            Map Legend
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            No polygons found on the map.
-          </Typography>
-        </CardContent>
-      </Card>
-    );
+  // Format category name for display
+  const formatCategoryName = (name: string): string => {
+    return name.charAt(0).toUpperCase() + name.slice(1).replace(/_/g, " ");
+  };
+
+  if (!showLegend || legendData.length === 0) {
+    return null;
   }
 
   return (
-    <Card sx={{ minWidth: 250, maxHeight: 400, overflow: "auto" }}>
-      <CardContent>
-        <Typography variant="h6" gutterBottom>
-          Map Legend
-        </Typography>
+    <div className={`map-legend ${className}`}>
+      <div className="legend-header">
+        <h3>Map Legend</h3>
+        <div className="legend-stats">
+          <span className="total-polygons">
+            {polygons.length} polygon{polygons.length !== 1 ? "s" : ""}
+          </span>
+        </div>
+      </div>
 
-        <Box sx={{ mb: 2 }}>
-          <Typography variant="body2" color="text.secondary">
-            Total Area: {formatArea(totalArea)}
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Total Polygons: {features.length}
-          </Typography>
-        </Box>
-
-        <Divider sx={{ mb: 2 }} />
-
-        <List dense>
-          {legendData.map((item, index) => (
-            <ListItem key={item.name} sx={{ py: 1 }}>
-              <ListItemIcon sx={{ minWidth: 40 }}>
-                <Box
-                  sx={{
-                    width: 20,
-                    height: 20,
-                    backgroundColor: item.color,
-                    borderRadius: 1,
-                    border: "1px solid #ccc",
-                  }}
-                />
-              </ListItemIcon>
-              <ListItemText
-                primary={
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                    <Typography
-                      variant="body2"
-                      sx={{ textTransform: "capitalize" }}
-                    >
-                      {item.name}
-                    </Typography>
-                    <Chip
-                      label={item.count}
-                      size="small"
-                      variant="outlined"
-                      sx={{ height: 20, fontSize: "0.75rem" }}
-                    />
-                  </Box>
-                }
-                secondary={
-                  <Typography variant="caption" color="text.secondary">
-                    Area: {formatArea(item.area)}
-                  </Typography>
-                }
+      <div className="legend-items">
+        {legendData.map((item) => (
+          <div key={item.name} className="legend-item">
+            <div className="legend-color-sample">
+              <div
+                className="color-square"
+                style={{ backgroundColor: item.color }}
+                title={`${formatCategoryName(item.name)} - ${formatArea(
+                  item.area
+                )}`}
               />
-            </ListItem>
-          ))}
-        </List>
-      </CardContent>
-    </Card>
+            </div>
+
+            <div className="legend-info">
+              <div className="category-name">
+                {formatCategoryName(item.name)}
+              </div>
+              <div className="category-stats">
+                <span className="area">{formatArea(item.area)}</span>
+                <span className="count">
+                  ({item.count} polygon{item.count !== 1 ? "s" : ""})
+                </span>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {legendData.length === 0 && (
+        <div className="legend-empty">
+          <p>No polygons to display</p>
+        </div>
+      )}
+    </div>
   );
 };
 

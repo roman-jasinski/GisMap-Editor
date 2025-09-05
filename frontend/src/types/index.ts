@@ -1,38 +1,5 @@
-// GIS Types
-export interface Point {
-  x: number;
-  y: number;
-}
+// Core data types matching Django backend models
 
-export interface PolygonGeometry {
-  type: "Polygon";
-  coordinates: number[][][];
-}
-
-export interface Feature {
-  type: "Feature";
-  geometry: PolygonGeometry;
-  properties: {
-    id?: string;
-    name?: string;
-    category: string;
-    category_color: string;
-    area?: number;
-    properties?: Record<string, any>;
-  };
-}
-
-export interface GeoJSON {
-  type: "FeatureCollection";
-  features: Feature[];
-  properties?: {
-    map_id: number;
-    map_name: string;
-    total_area: number;
-  };
-}
-
-// Category Types
 export interface Category {
   id: number;
   name: string;
@@ -40,7 +7,19 @@ export interface Category {
   description: string;
 }
 
-// Map Types
+export interface Polygon {
+  id: number;
+  name: string;
+  category: number; // Category ID
+  category_name: string;
+  category_color: string;
+  geometry: GeoJSON.Polygon;
+  properties: Record<string, any>;
+  area: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface Map {
   id: number;
   name: string;
@@ -53,20 +32,36 @@ export interface Map {
   updated_at: string;
 }
 
-export interface Polygon {
+// API Response types
+export interface MapListResponse {
   id: number;
   name: string;
-  category: number;
-  category_name: string;
-  category_color: string;
-  geometry: PolygonGeometry;
-  properties: Record<string, any>;
-  area: number;
-  created_at: string;
+  description: string;
+  polygon_count: number;
+  total_area: number;
   updated_at: string;
 }
 
-// Legend Types
+export interface MapGeoJSONResponse {
+  type: "FeatureCollection";
+  features: GeoJSON.Feature<
+    GeoJSON.Polygon,
+    {
+      id: number;
+      name: string;
+      category: string;
+      category_color: string;
+      area: number;
+      properties: Record<string, any>;
+    }
+  >[];
+  properties: {
+    map_id: number;
+    map_name: string;
+    total_area: number;
+  };
+}
+
 export interface LegendItem {
   name: string;
   color: string;
@@ -74,31 +69,116 @@ export interface LegendItem {
   count: number;
 }
 
-// Undo/Redo Types
+// OpenLayers specific types
 export interface MapState {
-  features: Feature[];
-  timestamp: number;
+  currentMap: Map | null;
+  polygons: Polygon[];
+  categories: Category[];
+  isLoading: boolean;
+  error: string | null;
 }
 
-export interface UndoRedoState {
+export interface UIState {
+  selectedPolygon: Polygon | null;
+  selectedCategory: Category | null;
+  isDrawing: boolean;
+  isEditing: boolean;
+  showLegend: boolean;
+  showToolbar: boolean;
+}
+
+// Undo/Redo types
+export interface HistoryState {
   past: MapState[];
   present: MapState;
   future: MapState[];
+  maxHistorySize: number;
 }
 
-// API Response Types
-export interface ApiResponse<T> {
-  data: T;
-  message?: string;
-  error?: string;
+export interface MapAction {
+  type:
+    | "ADD_POLYGON"
+    | "UPDATE_POLYGON"
+    | "DELETE_POLYGON"
+    | "UPDATE_CATEGORY"
+    | "BULK_UPDATE";
+  payload: any;
+  timestamp: number;
 }
 
-export interface MapUpdatePayload {
-  polygons: Omit<Polygon, "id" | "created_at" | "updated_at">[];
+// Save operation types
+export interface SavePayload {
+  map_id: number;
+  polygons: {
+    id?: number;
+    name: string;
+    category: number;
+    geometry: GeoJSON.Polygon;
+    properties: Record<string, any>;
+  }[];
 }
 
-export interface MapUpdateResponse {
+export interface SaveResponse {
   message: string;
   map_id: number;
   polygon_count: number;
+}
+
+// GeoJSON type definitions
+export namespace GeoJSON {
+  export interface Position {
+    0: number;
+    1: number;
+    2?: number;
+  }
+
+  export interface Point {
+    type: "Point";
+    coordinates: Position;
+  }
+
+  export interface LineString {
+    type: "LineString";
+    coordinates: Position[];
+  }
+
+  export interface Polygon {
+    type: "Polygon";
+    coordinates: Position[][];
+  }
+
+  export interface MultiPoint {
+    type: "MultiPoint";
+    coordinates: Position[];
+  }
+
+  export interface MultiLineString {
+    type: "MultiLineString";
+    coordinates: Position[][];
+  }
+
+  export interface MultiPolygon {
+    type: "MultiPolygon";
+    coordinates: Position[][][];
+  }
+
+  export type Geometry =
+    | Point
+    | LineString
+    | Polygon
+    | MultiPoint
+    | MultiLineString
+    | MultiPolygon;
+
+  export interface Feature<T extends Geometry = Geometry> {
+    type: "Feature";
+    geometry: T;
+    properties: Record<string, any>;
+    id?: string | number;
+  }
+
+  export interface FeatureCollection<T extends Geometry = Geometry> {
+    type: "FeatureCollection";
+    features: Feature<T>[];
+  }
 }

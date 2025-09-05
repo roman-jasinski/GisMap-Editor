@@ -1,267 +1,257 @@
-import React, { useState, useEffect } from "react";
-import {
-  AppBar,
-  Toolbar as MuiToolbar,
-  Button,
-  IconButton,
-  Select,
-  MenuItem,
-  FormControl,
-  InputLabel,
-  Box,
-  Typography,
-  Snackbar,
-  Alert,
-} from "@mui/material";
-import {
-  Undo as UndoIcon,
-  Redo as RedoIcon,
-  Save as SaveIcon,
-  Add as AddIcon,
-  Delete as DeleteIcon,
-} from "@mui/icons-material";
-import { useSelector, useDispatch } from "react-redux";
+import React, { useState, useCallback } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "../store";
+import { undo, redo } from "../store/slices/historySlice";
+import { saveMap } from "../store/slices/mapSlice";
 import {
-  selectCanUndo,
-  selectCanRedo,
-  selectCurrentFeatures,
-} from "../store/slices/mapSlice";
-import { undo, redo } from "../store/slices/mapSlice";
-import { setSelectedCategory, showNotification } from "../store/slices/uiSlice";
-import { mapsApi } from "../services/api";
+  setSelectedCategory,
+  setIsDrawing,
+  setIsEditing,
+} from "../store/slices/uiSlice";
 import { Category } from "../types";
 
 interface ToolbarProps {
-  mapId?: number;
+  className?: string;
 }
 
-const Toolbar: React.FC<ToolbarProps> = ({ mapId }) => {
+const Toolbar: React.FC<ToolbarProps> = ({ className = "" }) => {
   const dispatch = useDispatch();
-  const canUndo = useSelector(selectCanUndo);
-  const canRedo = useSelector(selectCanRedo);
-  const features = useSelector(selectCurrentFeatures);
-  const selectedCategory = useSelector(
-    (state: RootState) => state.ui.selectedCategory
+  const { polygons, categories, currentMap, isLoading } = useSelector(
+    (state: RootState) => state.map
+  );
+  const { selectedCategory, isDrawing, isEditing } = useSelector(
+    (state: RootState) => state.ui
+  );
+  const { past, future } = useSelector((state: RootState) => state.history);
+
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "success" | "error">(
+    "idle"
   );
 
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [loading, setLoading] = useState(false);
+  // Undo/Redo functionality
+  const canUndo = past.length > 0;
+  const canRedo = future.length > 0;
 
-  // Load categories
-  useEffect(() => {
-    const loadCategories = async () => {
-      try {
-        const response = await mapsApi.getById(1); // Assuming we have a default map
-        const cats = await mapsApi.getLegend(1);
-        setCategories(cats);
-      } catch (error) {
-        console.error("Failed to load categories:", error);
-        // Fallback categories
-        setCategories([
-          {
-            id: 1,
-            name: "residential",
-            color: "#FF6B6B",
-            description: "Residential areas",
-          },
-          {
-            id: 2,
-            name: "commercial",
-            color: "#4ECDC4",
-            description: "Commercial areas",
-          },
-          {
-            id: 3,
-            name: "industrial",
-            color: "#45B7D1",
-            description: "Industrial areas",
-          },
-          {
-            id: 4,
-            name: "agricultural",
-            color: "#96CEB4",
-            description: "Agricultural areas",
-          },
-          {
-            id: 5,
-            name: "forest",
-            color: "#FFEAA7",
-            description: "Forest areas",
-          },
-          {
-            id: 6,
-            name: "water",
-            color: "#DDA0DD",
-            description: "Water bodies",
-          },
-          {
-            id: 7,
-            name: "transport",
-            color: "#98D8C8",
-            description: "Transport infrastructure",
-          },
-          {
-            id: 8,
-            name: "recreation",
-            color: "#F7DC6F",
-            description: "Recreational areas",
-          },
-          {
-            id: 9,
-            name: "protected",
-            color: "#BB8FCE",
-            description: "Protected areas",
-          },
-          {
-            id: 10,
-            name: "other",
-            color: "#BDC3C7",
-            description: "Other areas",
-          },
-        ]);
-      }
-    };
+  const handleUndo = useCallback(() => {
+    if (canUndo) {
+      dispatch(undo());
+    }
+  }, [dispatch, canUndo]);
 
-    loadCategories();
-  }, []);
+  const handleRedo = useCallback(() => {
+    if (canRedo) {
+      dispatch(redo());
+    }
+  }, [dispatch, canRedo]);
 
-  const handleUndo = () => {
-    dispatch(undo());
-  };
-
-  const handleRedo = () => {
-    dispatch(redo());
-  };
-
-  const handleSave = async () => {
-    if (!mapId) {
-      dispatch(
-        showNotification({
-          message: "No map selected for saving",
-          type: "error",
-        })
-      );
+  // Save functionality
+  const handleSave = useCallback(async () => {
+    if (!currentMap || polygons.length === 0) {
+      setSaveStatus("error");
+      setTimeout(() => setSaveStatus("idle"), 3000);
       return;
     }
 
-    setLoading(true);
+    setIsSaving(true);
+    setSaveStatus("idle");
+
     try {
-      const payload = {
-        polygons: features.map((feature) => ({
-          name: feature.properties.name || "",
-          category: feature.properties.category,
-          geometry: feature.geometry,
-          properties: feature.properties.properties || {},
-        })),
-      };
-
-      await mapsApi.updatePolygons(mapId, payload);
-
-      dispatch(
-        showNotification({
-          message: "Map saved successfully",
-          type: "success",
-        })
-      );
+      await dispatch(saveMap({ mapId: currentMap.id, polygons })).unwrap();
+      setSaveStatus("success");
+      setTimeout(() => setSaveStatus("idle"), 3000);
     } catch (error) {
-      console.error("Failed to save map:", error);
-      dispatch(
-        showNotification({
-          message: "Failed to save map",
-          type: "error",
-        })
-      );
+      console.error("Save failed:", error);
+      setSaveStatus("error");
+      setTimeout(() => setSaveStatus("idle"), 3000);
     } finally {
-      setLoading(false);
+      setIsSaving(false);
     }
-  };
+  }, [dispatch, currentMap, polygons]);
 
-  const handleCategoryChange = (event: any) => {
-    dispatch(setSelectedCategory(event.target.value));
-  };
+  // Category selection
+  const handleCategorySelect = useCallback(
+    (category: Category) => {
+      dispatch(setSelectedCategory(category));
+    },
+    [dispatch]
+  );
+
+  // Mode toggles
+  const handleDrawingToggle = useCallback(() => {
+    dispatch(setIsDrawing(!isDrawing));
+    if (!isDrawing) {
+      dispatch(setIsEditing(false));
+    }
+  }, [dispatch, isDrawing]);
+
+  const handleEditingToggle = useCallback(() => {
+    dispatch(setIsEditing(!isEditing));
+    if (!isEditing) {
+      dispatch(setIsDrawing(false));
+    }
+  }, [dispatch, isEditing]);
+
+  // Keyboard shortcuts
+  React.useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.ctrlKey || event.metaKey) {
+        switch (event.key) {
+          case "z":
+            if (event.shiftKey) {
+              event.preventDefault();
+              handleRedo();
+            } else {
+              event.preventDefault();
+              handleUndo();
+            }
+            break;
+          case "s":
+            event.preventDefault();
+            handleSave();
+            break;
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [handleUndo, handleRedo, handleSave]);
 
   return (
-    <>
-      <AppBar position="static" color="default" elevation={1}>
-        <MuiToolbar>
-          <Typography variant="h6" sx={{ flexGrow: 0, mr: 3 }}>
-            Gismap Editor
-          </Typography>
+    <div className={`toolbar ${className}`}>
+      <div className="toolbar-section">
+        <h3>Tools</h3>
 
-          <Box
-            sx={{ display: "flex", alignItems: "center", gap: 2, flexGrow: 1 }}
+        {/* Undo/Redo */}
+        <div className="toolbar-group">
+          <button
+            className={`toolbar-btn ${!canUndo ? "disabled" : ""}`}
+            onClick={handleUndo}
+            disabled={!canUndo}
+            title="Undo (Ctrl+Z)"
           >
-            {/* Undo/Redo */}
-            <IconButton
-              onClick={handleUndo}
-              disabled={!canUndo}
-              title="Undo (Ctrl+Z)"
+            ↶ Undo
+          </button>
+
+          <button
+            className={`toolbar-btn ${!canRedo ? "disabled" : ""}`}
+            onClick={handleRedo}
+            disabled={!canRedo}
+            title="Redo (Ctrl+Shift+Z)"
+          >
+            ↷ Redo
+          </button>
+        </div>
+
+        {/* Drawing/Editing modes */}
+        <div className="toolbar-group">
+          <button
+            className={`toolbar-btn ${isDrawing ? "active" : ""}`}
+            onClick={handleDrawingToggle}
+            title="Draw new polygons"
+          >
+            ✏️ Draw
+          </button>
+
+          <button
+            className={`toolbar-btn ${isEditing ? "active" : ""}`}
+            onClick={handleEditingToggle}
+            title="Edit existing polygons"
+          >
+            ✏️ Edit
+          </button>
+        </div>
+
+        {/* Save */}
+        <div className="toolbar-group">
+          <button
+            className={`toolbar-btn save ${isSaving ? "loading" : ""} ${
+              saveStatus === "success" ? "success" : ""
+            } ${saveStatus === "error" ? "error" : ""}`}
+            onClick={handleSave}
+            disabled={isSaving || !currentMap || polygons.length === 0}
+            title="Save changes (Ctrl+S)"
+          >
+            {isSaving ? "⏳ Saving..." : "💾 Save"}
+          </button>
+
+          {saveStatus === "success" && (
+            <span className="status-message success">✓ Saved successfully</span>
+          )}
+          {saveStatus === "error" && (
+            <span className="status-message error">✗ Save failed</span>
+          )}
+        </div>
+      </div>
+
+      {/* Category Selection */}
+      <div className="toolbar-section">
+        <h3>Categories</h3>
+        <div className="category-selector">
+          {categories.map((category) => (
+            <button
+              key={category.id}
+              className={`category-btn ${
+                selectedCategory?.id === category.id ? "selected" : ""
+              }`}
+              onClick={() => handleCategorySelect(category)}
+              title={category.description || category.name}
             >
-              <UndoIcon />
-            </IconButton>
+              <div
+                className="category-color"
+                style={{ backgroundColor: category.color }}
+              />
+              <span className="category-name">
+                {category.name.charAt(0).toUpperCase() + category.name.slice(1)}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
 
-            <IconButton
-              onClick={handleRedo}
-              disabled={!canRedo}
-              title="Redo (Ctrl+Y)"
-            >
-              <RedoIcon />
-            </IconButton>
+      {/* Map Info */}
+      {currentMap && (
+        <div className="toolbar-section">
+          <h3>Map Info</h3>
+          <div className="map-info">
+            <div className="info-item">
+              <span className="label">Name:</span>
+              <span className="value">{currentMap.name}</span>
+            </div>
+            <div className="info-item">
+              <span className="label">Polygons:</span>
+              <span className="value">{polygons.length}</span>
+            </div>
+            <div className="info-item">
+              <span className="label">Total Area:</span>
+              <span className="value">
+                {currentMap.total_area < 1000
+                  ? `${currentMap.total_area.toFixed(0)} m²`
+                  : `${(currentMap.total_area / 1000).toFixed(1)} km²`}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
 
-            <Box sx={{ width: 1, height: 24, bgcolor: "divider", mx: 1 }} />
-
-            {/* Category Selection */}
-            <FormControl size="small" sx={{ minWidth: 150 }}>
-              <InputLabel>Category</InputLabel>
-              <Select
-                value={selectedCategory || ""}
-                onChange={handleCategoryChange}
-                label="Category"
-                size="small"
-              >
-                <MenuItem value="">
-                  <em>Select category</em>
-                </MenuItem>
-                {categories.map((category) => (
-                  <MenuItem key={category.id} value={category.name}>
-                    <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                      <Box
-                        sx={{
-                          width: 16,
-                          height: 16,
-                          backgroundColor: category.color,
-                          borderRadius: 1,
-                        }}
-                      />
-                      {category.name}
-                    </Box>
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-
-            <Box sx={{ width: 1, height: 24, bgcolor: "divider", mx: 1 }} />
-
-            {/* Save Button */}
-            <Button
-              variant="contained"
-              startIcon={<SaveIcon />}
-              onClick={handleSave}
-              disabled={loading || !mapId}
-              title="Save map (Ctrl+S)"
-            >
-              Save
-            </Button>
-          </Box>
-
-          {/* Status */}
-          <Typography variant="body2" color="text.secondary" sx={{ ml: 2 }}>
-            {features.length} polygons
-          </Typography>
-        </MuiToolbar>
-      </AppBar>
-    </>
+      {/* Status */}
+      <div className="toolbar-section">
+        <div className="status-info">
+          <div className="status-item">
+            <span className="label">History:</span>
+            <span className="value">
+              {past.length} undo, {future.length} redo
+            </span>
+          </div>
+          {isLoading && (
+            <div className="status-item loading">
+              <span className="value">Loading...</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
   );
 };
 

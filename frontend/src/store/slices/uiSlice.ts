@@ -1,95 +1,62 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
-
-interface UIState {
-  loading: boolean;
-  selectedCategory: string | null;
-  selectedPolygonId: string | null;
-  notification: {
-    message: string;
-    type: "success" | "error" | "info" | "warning";
-    open: boolean;
-  } | null;
-  sidebarOpen: boolean;
-  legendOpen: boolean;
-}
+import { UIState, Polygon, Category } from "../../types";
 
 const initialState: UIState = {
-  loading: false,
+  selectedPolygon: null,
   selectedCategory: null,
-  selectedPolygonId: null,
-  notification: null,
-  sidebarOpen: true,
-  legendOpen: true,
+  isDrawing: false,
+  isEditing: false,
+  showLegend: true,
+  showToolbar: true,
 };
 
 const uiSlice = createSlice({
   name: "ui",
   initialState,
   reducers: {
-    setLoading: (state, action: PayloadAction<boolean>) => {
-      state.loading = action.payload;
+    setSelectedPolygon: (state, action: PayloadAction<Polygon | null>) => {
+      state.selectedPolygon = action.payload;
     },
-
-    setSelectedCategory: (state, action: PayloadAction<string | null>) => {
+    setSelectedCategory: (state, action: PayloadAction<Category | null>) => {
       state.selectedCategory = action.payload;
     },
-
-    setSelectedPolygonId: (state, action: PayloadAction<string | null>) => {
-      state.selectedPolygonId = action.payload;
+    setIsDrawing: (state, action: PayloadAction<boolean>) => {
+      state.isDrawing = action.payload;
     },
-
-    showNotification: (
-      state,
-      action: PayloadAction<{
-        message: string;
-        type: "success" | "error" | "info" | "warning";
-      }>
-    ) => {
-      state.notification = {
-        ...action.payload,
-        open: true,
-      };
+    setIsEditing: (state, action: PayloadAction<boolean>) => {
+      state.isEditing = action.payload;
     },
-
-    hideNotification: (state) => {
-      if (state.notification) {
-        state.notification.open = false;
-      }
-    },
-
-    clearNotification: (state) => {
-      state.notification = null;
-    },
-
-    toggleSidebar: (state) => {
-      state.sidebarOpen = !state.sidebarOpen;
-    },
-
     toggleLegend: (state) => {
-      state.legendOpen = !state.legendOpen;
+      state.showLegend = !state.showLegend;
     },
-
-    setSidebarOpen: (state, action: PayloadAction<boolean>) => {
-      state.sidebarOpen = action.payload;
+    toggleToolbar: (state) => {
+      state.showToolbar = !state.showToolbar;
     },
-
-    setLegendOpen: (state, action: PayloadAction<boolean>) => {
-      state.legendOpen = action.payload;
+    setShowLegend: (state, action: PayloadAction<boolean>) => {
+      state.showLegend = action.payload;
+    },
+    setShowToolbar: (state, action: PayloadAction<boolean>) => {
+      state.showToolbar = action.payload;
+    },
+    resetUI: (state) => {
+      state.selectedPolygon = null;
+      state.selectedCategory = null;
+      state.isDrawing = false;
+      state.isEditing = false;
     },
   },
 });
 
 export const {
-  setLoading,
+  setSelectedPolygon,
   setSelectedCategory,
-  setSelectedPolygonId,
-  showNotification,
-  hideNotification,
-  clearNotification,
-  toggleSidebar,
+  setIsDrawing,
+  setIsEditing,
   toggleLegend,
-  setSidebarOpen,
-  setLegendOpen,
+  toggleToolbar,
+  setShowLegend,
+  setShowToolbar,
+  resetUI,
 } = uiSlice.actions;
 
 export default uiSlice.reducer;
