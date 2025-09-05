@@ -2,7 +2,6 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from django.contrib.gis.geos import GEOSGeometry
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from .models import Map, Polygon, Category
@@ -77,11 +76,18 @@ class MapViewSet(viewsets.ModelViewSet):
         
         features = []
         for polygon in polygons:
+            # Handle both GeoDjango and JSON geometry
+            if hasattr(polygon.geometry, 'coords'):
+                coordinates = polygon.geometry.coords
+            else:
+                # Assume it's stored as GeoJSON
+                coordinates = polygon.geometry.get('coordinates', [])
+            
             feature = {
                 'type': 'Feature',
                 'geometry': {
                     'type': 'Polygon',
-                    'coordinates': polygon.geometry.coords
+                    'coordinates': coordinates
                 },
                 'properties': {
                     'id': polygon.id,

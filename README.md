@@ -24,10 +24,10 @@ A production-ready web GIS editor built with Django/GeoDjango backend and React/
 ### Backend
 
 - Django 5.0+ with Python venv
-- GeoDjango
 - Django REST Framework
-- PostgreSQL with PostGIS
-- Django REST Framework GIS
+- SQLite (development) / PostgreSQL with PostGIS (production)
+- GeoDjango (production only)
+- Django REST Framework GIS (production only)
 
 ### Frontend
 
@@ -43,8 +43,8 @@ A production-ready web GIS editor built with Django/GeoDjango backend and React/
 
 - **Python 3.8+** with pip
 - **Node.js 18+** with npm
-- **PostgreSQL 12+** with PostGIS extension
 - **Git** for version control
+- **PostgreSQL 12+** with PostGIS extension (optional, for production)
 
 ### Automated Setup (Recommended)
 
@@ -66,65 +66,117 @@ This will:
 - ✅ Install all Python dependencies
 - ✅ Install all Node.js dependencies
 - ✅ Set up environment files
-- ✅ Run database migrations (if PostgreSQL is available)
+- ✅ Run database migrations (SQLite for development)
 
 ### Manual Setup
 
 #### Backend Setup (Python venv)
 
-1. Create and activate virtual environment:
+1. Navigate to backend directory:
 
 ```bash
 cd backend
+```
+
+2. Create and activate virtual environment:
+
+```bash
+# Create virtual environment
 python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
+
+# Activate virtual environment
+# On Windows (Git Bash):
+venv\\Scripts\\python.exe -m pip install --upgrade pip
+# On Windows (Command Prompt):
+venv\Scripts\activate
+# On Linux/Mac:
+source venv/bin/activate
+```
+
+3. Install dependencies:
+
+```bash
+# On Windows (Git Bash):
+venv\\Scripts\\pip.exe install -r requirements.txt
+# On Windows (Command Prompt) or Linux/Mac:
+pip install -r requirements.txt
+```
+
+4. Set up environment variables:
+
+```bash
+cp env.example .env
+# Edit .env if needed (optional for development)
+```
+
+5. Run migrations:
+
+```bash
+# On Windows (Git Bash):
+venv\\Scripts\\python.exe manage.py makemigrations
+venv\\Scripts\\python.exe manage.py migrate
+# On Windows (Command Prompt) or Linux/Mac:
+python manage.py makemigrations
+python manage.py migrate
+```
+
+6. Start the development server:
+
+```bash
+# On Windows (Git Bash):
+venv\\Scripts\\python.exe manage.py runserver
+# On Windows (Command Prompt) or Linux/Mac:
+python manage.py runserver
+```
+
+The server will start at `http://127.0.0.1:8000/`
+
+#### Frontend Setup (Vite + React 19)
+
+1. Navigate to frontend directory:
+
+```bash
+cd frontend
 ```
 
 2. Install dependencies:
 
 ```bash
-pip install -r requirements.txt
+npm install
 ```
 
 3. Set up environment variables:
 
 ```bash
 cp env.example .env
-# Edit .env with your database credentials
+# Edit .env if needed (optional for development)
 ```
 
-4. Run migrations:
+4. Start the development server:
 
 ```bash
-python manage.py migrate
+npm run dev
 ```
 
-5. Start the development server:
+The frontend will start at `http://localhost:3000/`
+
+### ✅ Verification
+
+After setting up both backend and frontend:
+
+1. **Backend API**: Visit `http://127.0.0.1:8000/api/categories/` - you should see JSON data
+2. **Frontend**: Visit `http://localhost:3000/` - you should see the GIS editor interface
+3. **Database**: Check `backend/db.sqlite3` exists (created after migrations)
+
+### 🚀 Quick Start Commands
 
 ```bash
-python run.py
-# Or: python manage.py runserver
-```
+# Terminal 1 - Backend
+cd backend
+venv\\Scripts\\python.exe manage.py runserver
 
-#### Frontend Setup (Vite + React 19)
-
-1. Install dependencies:
-
-```bash
+# Terminal 2 - Frontend
 cd frontend
-npm install
-```
-
-2. Set up environment variables:
-
-```bash
-cp env.example .env
-# Edit .env if needed
-```
-
-3. Start the development server:
-
-```bash
 npm run dev
 ```
 
@@ -132,9 +184,9 @@ npm run dev
 
 ### Backend Architecture
 
-- **Models**: GeoDjango models with SRID 25832 for Danish coordinate system
+- **Models**: Django models with JSONField for geometry (development) or GeoDjango (production)
 - **API**: RESTful endpoints with proper serialization
-- **Database**: PostgreSQL with PostGIS for spatial operations
+- **Database**: SQLite for development, PostgreSQL with PostGIS for production
 
 ### Frontend Architecture
 
@@ -149,6 +201,78 @@ npm run dev
 - `GET /api/maps/{id}/` - Fetch specific map
 - `PUT /api/maps/{id}/` - Update map with changes
 - `GET /api/categories/` - Fetch available categories
+
+## 🔧 Troubleshooting
+
+### Common Issues
+
+#### Backend Issues
+
+**Issue**: `ModuleNotFoundError: No module named 'django'`
+
+```bash
+# Solution: Make sure you're using the virtual environment
+# On Windows (Git Bash):
+venv\\Scripts\\python.exe manage.py runserver
+# On Windows (Command Prompt):
+venv\Scripts\activate
+python manage.py runserver
+```
+
+**Issue**: `ModuleNotFoundError: No module named 'decouple'`
+
+```bash
+# Solution: Install dependencies
+venv\\Scripts\\pip.exe install -r requirements.txt
+```
+
+**Issue**: `django.db.utils.OperationalError: no such table: maps_category`
+
+```bash
+# Solution: Run migrations
+venv\\Scripts\\python.exe manage.py makemigrations
+venv\\Scripts\\python.exe manage.py migrate
+```
+
+**Issue**: `ImportError: Couldn't import Django. Are you sure it's installed?`
+
+```bash
+# Solution: Check if virtual environment is activated and Django is installed
+venv\\Scripts\\python.exe -c "import django; print(django.get_version())"
+```
+
+#### Frontend Issues
+
+**Issue**: `Module not found: Can't resolve '@mui/material'`
+
+```bash
+# Solution: Install dependencies
+cd frontend
+npm install
+```
+
+**Issue**: `ERR_CONNECTION_REFUSED` when accessing API
+
+```bash
+# Solution: Make sure backend is running on port 8000
+# Check if Django server is running: http://127.0.0.1:8000/
+```
+
+### Development Notes
+
+- **Database**: The project uses SQLite for development by default
+- **GeoDjango**: Disabled for development to avoid GDAL dependencies
+- **Geometry**: Stored as JSONField in development, GeoDjango fields in production
+- **Ports**: Backend runs on 8000, Frontend on 3000
+
+### Development vs Production
+
+| Feature      | Development | Production             |
+| ------------ | ----------- | ---------------------- |
+| Database     | SQLite      | PostgreSQL + PostGIS   |
+| Geometry     | JSONField   | GeoDjango PolygonField |
+| Dependencies | Minimal     | Full GeoDjango stack   |
+| Setup        | Simple      | Requires GDAL/PostGIS  |
 
 ## 🤝 Contributing
 

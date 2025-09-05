@@ -1,5 +1,4 @@
 from rest_framework import serializers
-from rest_framework_gis.serializers import GeoFeatureModelSerializer
 from .models import Map, Polygon, Category
 
 
@@ -11,15 +10,14 @@ class CategorySerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'color', 'description']
 
 
-class PolygonSerializer(GeoFeatureModelSerializer):
-    """GeoJSON serializer for Polygon model with spatial data."""
+class PolygonSerializer(serializers.ModelSerializer):
+    """Serializer for Polygon model with spatial data."""
     category_name = serializers.CharField(source='category.name', read_only=True)
     category_color = serializers.CharField(source='category.color', read_only=True)
     area = serializers.FloatField(read_only=True)
     
     class Meta:
         model = Polygon
-        geo_field = 'geometry'
         fields = [
             'id', 'name', 'category', 'category_name', 'category_color',
             'geometry', 'properties', 'area', 'created_at', 'updated_at'
@@ -28,8 +26,8 @@ class PolygonSerializer(GeoFeatureModelSerializer):
     
     def validate_geometry(self, value):
         """Validate polygon geometry."""
-        if value and not value.valid:
-            raise serializers.ValidationError("Invalid polygon geometry")
+        if value and not isinstance(value, dict):
+            raise serializers.ValidationError("Geometry must be a valid GeoJSON object")
         return value
 
 

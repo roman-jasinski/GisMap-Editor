@@ -1,5 +1,4 @@
 from django.contrib import admin
-from django.contrib.gis.admin import OSMGeoAdmin
 from .models import Map, Polygon, Category
 
 
@@ -28,7 +27,7 @@ class MapAdmin(admin.ModelAdmin):
 
 
 @admin.register(Polygon)
-class PolygonAdmin(OSMGeoAdmin):
+class PolygonAdmin(admin.ModelAdmin):
     list_display = ['name', 'map', 'category', 'area', 'created_at']
     list_filter = ['category', 'created_at', 'updated_at']
     search_fields = ['name', 'map__name', 'category__name']
